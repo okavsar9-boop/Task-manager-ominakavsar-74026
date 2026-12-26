@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Manager | Ominakavsar Abduganieva 74026</title>
+  <style>
+    /* ===== Page and sky ===== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #eef0ff;
+      background: radial-gradient(ellipse at 20% 10%, #2b1455 0%, transparent 50%),
+                  radial-gradient(ellipse at 85% 80%, #0b3a5c 0%, transparent 50%),
+                  #05030f;
+      background-attachment: fixed;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+    #stars { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+    #stars span {
+      position: absolute; border-radius: 50%; background: #fff;
+      animation: twinkle 3s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle { from { opacity: .15; } to { opacity: .9; } }
+
+    /* ===== Layout ===== */
+    main { max-width: 960px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 24px; }
+    h1 {
+      font-size: clamp(2rem, 6vw, 3.2rem);
+      letter-spacing: .04em;
+      background: linear-gradient(90deg, #8be9ff, #c49bff, #ff9ad5);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    header p { color: #a9a6d0; margin-top: 4px; }
+    header .owner {
+      display: inline-block; margin: 0 0 12px; padding: 6px 18px; border-radius: 99px;
+      color: #eef0ff; font-weight: 700; border: 1px solid #8be9ff; background: rgba(139, 233, 255, .1);
+    }
+    .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+    .panel {
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(196, 155, 255, .25);
+      border-radius: 20px; padding: 20px;
+      backdrop-filter: blur(8px);
+    }
+
+    /* ===== Form ===== */
+    form { display: flex; gap: 8px; margin-bottom: 8px; }
+    input {
+      flex: 1; min-width: 0; font: inherit; color: inherit;
+      background: rgba(0, 0, 0, .35); border: 1px solid #4a3f80;
+      border-radius: 12px; padding: 12px 14px;
+    }
+    button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; color: inherit; }
+    input:focus-visible, button:focus-visible { outline: 2px solid #8be9ff; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .add { background: linear-gradient(135deg, #7b5cff, #e056b8); padding: 12px 18px; font-weight: 700; white-space: nowrap; }
+    .add:hover { filter: brightness(1.15); }
+    #message { min-height: 1.4em; color: #ffb4c8; font-size: .9rem; }
+    #summary { color: #8be9ff; font-size: .9rem; margin-bottom: 12px; }
+
+    /* ===== Task list ===== */
+    ul { list-style: none; }
+    li {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+      padding: 12px; margin-bottom: 8px;
+      background: rgba(255, 255, 255, .05); border-radius: 14px;
+    }
+    .planet { width: 18px; height: 18px; flex: none; border-radius: 50%; box-shadow: inset -5px -4px 6px rgba(0, 0, 0, .5); }
+    .title { flex: 1 1 120px; overflow-wrap: anywhere; }
+    li.done .title { text-decoration: line-through; color: #8d8ab5; }
+    .cancel { background: rgba(255, 255, 255, .12); padding: 12px 14px; }
+    li button { background: rgba(255, 255, 255, .1); padding: 6px 10px; font-size: .85rem; }
+    li button:hover { background: rgba(255, 255, 255, .22); }
+    #empty { text-align: center; color: #a9a6d0; padding: 24px 0; }
+
+    /* ===== Planet view ===== */
+    #system { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; container-type: inline-size; }
+    .sun {
+      position: absolute; top: 50%; left: 50%; width: 14%; aspect-ratio: 1;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff6c2, #ffb03a 55%, #ff5e62);
+      box-shadow: 0 0 40px 12px rgba(255, 160, 60, .5);
+    }
+    .ring {
+      position: absolute; top: 50%; left: 50%; border-radius: 50%;
+      border: 1px dashed rgba(196, 155, 255, .25);
+      translate: -50% -50%;
+      animation: spin linear infinite;
+    }
+    .ring .planet { position: absolute; top: -9px; left: calc(50% - 9px); }
+    @keyframes spin { to { rotate: 360deg; } }
+    .caption { text-align: center; color: #a9a6d0; font-size: .85rem; margin-top: 8px; }
+
+    @media (max-width: 720px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div id="stars" aria-hidden="true"></div>
+
+  <main>
+    <header>
+      <p class="owner">Ominakavsar Abduganieva · Student ID 74026</p>
+      <h1>Task Manager</h1>
+      <p>Every task is a planet in your universe</p>
+    </header>
+
+    <div class="columns">
+      <section class="panel">
+        <form id="task-form">
+          <input id="task-input" type="text" maxlength="100" placeholder="Launch a new task…" aria-label="Task title" autocomplete="off">
+          <button class="add" id="submit-button" type="submit">Add Task</button>
+          <button class="cancel" id="cancel-button" type="button" hidden>Cancel</button>
+        </form>
+        <p id="message" role="status"></p>
+        <p id="summary"></p>
+        <ul id="task-list"></ul>
+        <p id="empty">Your universe is empty. Add your first task.</p>
+      </section>
+
+      <section class="panel" aria-hidden="true">
+        <div id="system"></div>
+        <p class="caption">Unfinished tasks circle the star. Finish one and its planet disappears.</p>
+      </section>
+    </div>
+
+  </main>
+
+  <script>
+    // ================= CORE LOGIC (learn this part) =================
+    const STORAGE_KEY = "tasks-74026";
+
+    const form = document.getElementById("task-form");
+    const input = document.getElementById("task-input");
+    const list = document.getElementById("task-list");
+    const message = document.getElementById("message");
+
+    const submitButton = document.getElementById("submit-button");
+    const cancelButton = document.getElementById("cancel-button");
+    let editingId = null;   // id of the task being edited, or null when adding
+
+    // The tasks in memory: [{ id, title, done }, ...]
+    let tasks = loadTasks();
+
+    // Read saved tasks. localStorage keeps text only, so JSON.parse turns it back into an array.
+    function loadTasks() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return Array.isArray(saved) ? saved : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    // Write all tasks to the browser. They stay after refresh and restart.
+    function saveTasks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch (error) {
+        message.textContent = "Your browser is blocking storage, so tasks will not be saved.";
+      }
+    }
+
+    function addTask(title) {
+      tasks.push({ id: Date.now(), title: title, done: false });
+      saveTasks();
+      showTasks();
+    }
+
+    // Put the task's title back in the input so it can be changed.
+    function startEdit(task) {
+      editingId = task.id;
+      input.value = task.title;
+      submitButton.textContent = "Save Task";
+      cancelButton.hidden = false;
+      message.textContent = "";
+      input.focus();
+    }
+
+    function stopEdit() {
+      editingId = null;
+      input.value = "";
+      submitButton.textContent = "Add Task";
+      cancelButton.hidden = true;
+    }
+
+    function updateTask(id, title) {
+      const task = tasks.find(t => t.id === id);
+      task.title = title;
+      saveTasks();
+      showTasks();
+    }
+
+    function toggleTask(id) {
+      const task = tasks.find(t => t.id === id);
+      task.done = !task.done;
+      saveTasks();
+      showTasks();
+    }
+
+    function deleteTask(id) {
+      if (id === editingId) stopEdit();
+      tasks = tasks.filter(t => t.id !== id);
+      saveTasks();
+      showTasks();
+    }
+
+    // Small helper that creates an element with a class and text.
+    function createElement(tag, className, text) {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.textContent = text;   // textContent is safe: typed HTML is shown as plain text
+      return element;
+    }
+
+    // Draw the list again from the tasks array.
+    function showTasks() {
+      list.innerHTML = "";
+
+      tasks.forEach((task, index) => {
+        const item = createElement("li", task.done ? "done" : "", "");
+
+        const planet = createElement("span", "planet", "");
+        planet.style.background = planetColor(index);
+
+        const title = createElement("span", "title", task.title);
+
+        const doneButton = createElement("button", "", task.done ? "Undo" : "Done");
+        doneButton.addEventListener("click", () => toggleTask(task.id));
+
+        const editButton = createElement("button", "", "Edit");
+        editButton.addEventListener("click", () => startEdit(task));
+
+        const deleteButton = createElement("button", "", "Delete");
+        deleteButton.addEventListener("click", () => deleteTask(task.id));
+
+        item.append(planet, title, doneButton, editButton, deleteButton);
+        list.append(item);
+      });
+
+      const finished = tasks.filter(t => t.done).length;
+      document.getElementById("summary").textContent =
+        tasks.length ? `${tasks.length - finished} to do · ${finished} completed` : "";
+      document.getElementById("empty").hidden = tasks.length > 0;
+
+      showPlanets();
+    }
+
+    // Runs when you click "Add Task" / "Save Task" or press Enter.
+    form.addEventListener("submit", event => {
+      event.preventDefault();               // stop the page from reloading
+      const title = input.value.trim();     // remove extra spaces
+      if (title === "") {
+        message.textContent = "Please type a task title first.";
+        return;
+      }
+      message.textContent = "";
+      if (editingId === null) {
+        addTask(title);
+      } else {
+        updateTask(editingId, title);
+        stopEdit();
+      }
+      input.value = "";
+      input.focus();
+    });
+
+    cancelButton.addEventListener("click", stopEdit);
+
+    // ================= DECORATION (not required by the assignment) =================
+    function planetColor(index) {
+      const colors = ["#8be9ff", "#c49bff", "#ff9ad5", "#ffd166", "#7ef0b0", "#ff8a7a"];
+      return colors[index % colors.length];
+    }
+
+    // One ring for each unfinished task (up to 8, so it stays readable).
+    function showPlanets() {
+      const system = document.getElementById("system");
+      system.innerHTML = "";
+      system.append(createElement("div", "sun", ""));
+
+      tasks
+        .map((task, index) => ({ task, index }))
+        .filter(entry => !entry.task.done)
+        .slice(0, 8)
+        .forEach((entry, position) => {
+          const ring = createElement("div", "ring", "");
+          const size = 26 + position * 9;                    // percent of the box
+          ring.style.width = ring.style.height = size + "%";
+          ring.style.animationDuration = 10 + position * 5 + "s";
+          ring.style.animationDelay = -(entry.task.id % 10000) / 1000 + "s";
+          const planet = createElement("span", "planet", "");
+          planet.style.background = planetColor(entry.index);
+          ring.append(planet);
+          system.append(ring);
+        });
+    }
+
+    function createStars() {
+      const sky = document.getElementById("stars");
+      for (let i = 0; i < 120; i++) {
+        const star = document.createElement("span");
+        const size = Math.random() * 2 + 1;
+        star.style.cssText = `width:${size}px;height:${size}px;left:${Math.random() * 100}%;` +
+          `top:${Math.random() * 100}%;animation-delay:${Math.random() * 3}s`;
+        sky.append(star);
+      }
+    }
+
+    createStars();
+    showTasks();   // show saved tasks as soon as the page opens
+  </script>
+</body>
+</html>
