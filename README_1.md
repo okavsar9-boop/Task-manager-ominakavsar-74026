@@ -23,3 +23,5 @@ Download `index.html` and open it in a web browser. Nothing to install.
 ## How it works
 
 The tasks are kept in an array. Every change updates the array, saves it with `JSON.stringify`, and redraws the list. On page load the saved text is read back with `JSON.parse`.
+
+Project deployed using GitHub Pages.
